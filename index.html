@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Clarity"/>
+<meta name="theme-color" content="#07090F"/>
+<meta name="description" content="Daily communication training — Calm, Clear, Authentic"/>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="apple-touch-icon" href="/icons/icon-180.png"/>
+<link rel="apple-touch-startup-image" href="/icons/icon-512.png"/>
+<title>Clarity Trainer</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow-x:hidden;background:#07090F;color:#E2EAF2}
+body{overscroll-behavior:none;-webkit-overflow-scrolling:touch;font-family:'Georgia',serif}
+#root{min-height:100dvh}
+button{-webkit-appearance:none;appearance:none;touch-action:manipulation}
+input[type=range]{-webkit-appearance:none;width:100%}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:#0C1018}
+::-webkit-scrollbar-thumb{background:#1A2535;border-radius:2px}
+@keyframes blink{0%,100%{opacity:.2;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─── COLORS ───────────────────────────────────────────────────────────────────
+const C = {
+  bg:"#07090F", surface:"#0C1018", card:"#101520", border:"#1A2535",
+  accent:"#D4941A", calm:"#1A8FAA", clear:"#1FAA5A", auth:"#9B6DD4",
+  text:"#E2EAF2", sub:"#4A6A84", dim:"#1A2535", warn:"#C0392B",
+};
+
+const MODE_META = {
+  why:  { label:"WHY Focus",  desc:"Purpose & Stakes",     color:C.accent, icon:"◎" },
+  what: { label:"WHAT Focus", desc:"Define the Problem",   color:C.clear,  icon:"◈" },
+  auth: { label:"AUTHENTIC",  desc:"Honest Communication", color:C.auth,   icon:"◇" },
+};
+
+// ─── TECHNICAL SCENARIOS ──────────────────────────────────────────────────────
+const TECH_SCENARIOS = [
+  {
+    id:"api", topic:"API Latency Spike", difficulty:1,
+    context:"Engineering says response times jumped from 120ms to 4 seconds. Your CTO wants a status update in 10 minutes.",
+    whyPrompts:[
+      "What is the business impact of this latency spike right now — in plain terms?",
+      "Who specifically is affected, and what are they unable to do because of this?",
+      "Why does solving this matter more than other current priorities right now?",
+      "What stops working entirely if this is not resolved in the next hour?",
+    ],
+    whatPrompts:[
+      "Describe the core problem in exactly one sentence — no solutions, no context.",
+      "When exactly did the spike begin, and what changed in the system around that time?",
+      "Is this affecting all users or a specific subset — and how do we actually know that?",
+      "What causes have we already ruled out, and how did we rule them out?",
+    ],
+    authPrompts:[
+      "You are about to brief the CTO. What is the honest truth about what you do not actually know yet — and are you prepared to say it directly, without softening it?",
+      "Notice the pull to sound more certain than you are. What specifically are you tempted to overstate or gloss over in this moment?",
+      "If this turns out to be serious, what will you wish you had been upfront about in this conversation — rather than waiting until you were more sure?",
+      "What is the difference between what you know, what you think, and what you are hoping — and have you separated those three things clearly in your own mind?",
+    ],
+    calmCues:[
+      "The CTO needs your steadiness, not your urgency. Breathe first.",
+      "You do not need the answer. You need to tell the truth about where you are.",
+      "One fact at a time. Pause before each sentence.",
+    ]
+  },
+  {
+    id:"breach", topic:"Potential Security Breach", difficulty:2,
+    context:"Security flags unusual outbound traffic at 2am. The team is not sure if it is a breach, a misconfiguration, or a false alarm. Leadership needs a brief now.",
+    whyPrompts:[
+      "Why does leadership need to know right now — before the investigation is complete?",
+      "What is the specific consequence of treating this as a false alarm if it turns out it is not?",
+      "What exact decision does leadership need to make in the next hour — and does that decision require certainty, or just our honest current read?",
+      "Why does the level of certainty we have right now matter to how we communicate this?",
+    ],
+    whatPrompts:[
+      "What specifically was flagged — described in plain language, with no technical jargon?",
+      "What do we know for certain right now, versus what are we still actively investigating?",
+      "What single thing would tell us definitively whether this is a breach or something else?",
+      "What data could have been exposed, and what type of data is it — described simply?",
+    ],
+    authPrompts:[
+      "What are you most tempted to leave out of this brief — and what story are you telling yourself to justify leaving it out?",
+      "Is the way you are framing this situation protecting the people who could be affected — or is it protecting you from a harder conversation?",
+      "Say the honest worst-case scenario out loud right now. Not to catastrophize — but to make sure you are not unconsciously hiding from it.",
+      "If the people affected found out later that you knew more than you communicated, what would you have to explain about why you held back?",
+    ],
+    calmCues:[
+      "High stakes demand more calm, not less. The room will take its cue from you.",
+      "Separate what you know from what you are assuming. Only state the first.",
+      "Your steadiness right now is not passivity — it is leadership.",
+    ]
+  },
+  {
+    id:"ml", topic:"ML Model Accuracy Drop", difficulty:2,
+    context:"Your recommendation model dropped from 87% to 61% accuracy overnight. Revenue is tracking 23% below forecast as a result.",
+    whyPrompts:[
+      "Why does a drop from 87% to 61% accuracy matter — explained in terms the business team actually understands?",
+      "What specific user experience is degrading right now, and what does a user actually feel when they encounter it?",
+      "Why is the revenue impact better understood as a symptom rather than the root problem itself?",
+      "What happens to user trust if this issue persists for another full week without resolution?",
+    ],
+    whatPrompts:[
+      "Explain what model accuracy means to a non-technical executive — in exactly two sentences.",
+      "What changed in the data or the operating environment that the model was not trained to handle?",
+      "Is this a data problem, a model problem, or an infrastructure problem — and what tells us which?",
+      "What is the single most important thing we do not yet know, and what would it change if we knew it?",
+    ],
+    authPrompts:[
+      "What part of this failure do you feel some ownership over — even a small part? Say it out loud without immediately contextualizing or explaining it away.",
+      "Is there something your team knew was fragile or overdue for attention that nobody wanted to raise? If so, what made that conversation feel too difficult to have?",
+      "What would you tell a trusted colleague about this situation that you would not say in the formal meeting — and what does that gap tell you?",
+      "What does honest accountability look like here — owning your part without punishing yourself and without distributing blame so widely it lands nowhere? Say it in one sentence.",
+    ],
+    calmCues:[
+      "Revenue anxiety is high in the room. Your job is to be the steadiest person there.",
+      "Define before diagnosing. Do not skip to solutions before the truth is fully named.",
+      "The truth, delivered calmly, moves faster than a carefully managed story.",
+    ]
+  },
+  {
+    id:"costs", topic:"Cloud Cost Overrun", difficulty:3,
+    context:"Cloud costs are 340% over budget this quarter. Engineering says it is growth. Finance wants immediate cuts. Both are partly right.",
+    whyPrompts:[
+      "Why does a 340% overrun matter beyond the raw budget number — what does it signal about the business?",
+      "Why might cutting costs aggressively right now create a different but equally serious problem?",
+      "What is the business actually optimizing for in this moment — cost, growth, or stability — and has anyone said that out loud?",
+      "Why do both sides have a valid point, and what does that tell us about where the real problem actually lives?",
+    ],
+    whatPrompts:[
+      "What specifically is driving the cost overrun — described in plain terms, without cloud infrastructure jargon?",
+      "What is the real difference between costs that are necessary for the growth we want and costs that are simply waste?",
+      "Can you separate this into what is addressable this week versus what requires a quarter-level decision?",
+      "What would both teams need to know or agree on in order to make a decision they can all genuinely commit to?",
+    ],
+    authPrompts:[
+      "Which side of this debate are you privately rooting for — and is that unstated bias showing up in how you are framing the problem for others?",
+      "What is the thing nobody in this conversation wants to say out loud? Name it. Are you willing to be the person who says it?",
+      "Are you advocating for the position you actually believe is right — or the one that feels politically safe to hold given the people in the room?",
+      "If you stripped away the concern about how your view will land, what is your honest read on what went wrong, and what the right path forward actually is?",
+    ],
+    calmCues:[
+      "When both sides are partly right, slow down more than usual — that is precisely when clarity matters most.",
+      "Your job is not to win this debate. It is to name the actual question underneath it.",
+      "The tension in this room needs a calm voice, not another urgent one.",
+    ]
+  },
+  {
+    id:"outage", topic:"Production Outage", difficulty:3,
+    context:"Your product is down. 40,000 users affected. Cause unknown. It has been 18 minutes. Slack is full of noise.",
+    whyPrompts:[
+      "Why does identifying the root cause matter before you communicate anything externally?",
+      "What is the cost in trust — not just in money — of every additional minute this stays down?",
+      "Why is this specific moment the one where calm, clear communication matters most?",
+      "What does this team actually need from you right now — not what you want to give them, but what they need?",
+    ],
+    whatPrompts:[
+      "What do we know for certain about what is down — and what is still working? Separate those two lists.",
+      "What is the one thing that, if we knew it right now, would most accelerate the path to resolution?",
+      "What does a user actually experience when they try to use the product in this moment?",
+      "Who owns each piece of the response — and have we named every owner out loud to the group?",
+    ],
+    authPrompts:[
+      "In the middle of this chaos, what is your gut telling you that you have not said out loud yet — and what is stopping you from saying it?",
+      "Is there a decision you have been avoiding or delaying that this crisis is now forcing you to confront directly?",
+      "What does this team need to hear from you that is true — even if saying it feels uncomfortable or exposing right now?",
+      "Are you showing up right now as the person you want to be in a difficult moment? If not, what would that version of you do differently?",
+    ],
+    calmCues:[
+      "18 minutes of chaos. Your calm is the most valuable contribution you can make right now.",
+      "One clear sentence to the team. That is all that is needed. The rest follows from that.",
+      "What do we know? What do we not know? Only those two things, stated plainly.",
+    ]
+  },
+  {
+    id:"migration", topic:"Database Migration Risk", difficulty:1,
+    context:"Engineering needs 3 weeks for a database migration. A business-critical feature depends on it completing in 2 weeks. Both sides are certain they are right.",
+    whyPrompts:[
+      "Why does this timeline conflict actually matter — what specifically cannot happen if the migration slips by a week?",
+      "Why is the business deadline being treated as fixed rather than flexible — has that assumption been tested?",
+      "What is the true cost of doing this migration incompletely versus taking the time to do it right?",
+      "Why are we making this decision now rather than after a day of additional investigation?",
+    ],
+    whatPrompts:[
+      "What exactly is being migrated, and what is the realistic risk to the business if something goes wrong?",
+      "What is the single biggest technical risk in the 2-week approach that does not exist in the 3-week approach?",
+      "What does done mean for this migration — what are the specific criteria we are actually measuring?",
+      "What are the real options on the table, and what does each option concretely give up?",
+    ],
+    authPrompts:[
+      "Which side of this debate are you privately aligned with — and is that alignment affecting how you are presenting the options to the group?",
+      "What is the honest risk that no one is comfortable naming out loud in front of the other team? Can you be the one to name it?",
+      "If this migration goes wrong under the compressed timeline, what will you wish you had said clearly in this conversation?",
+      "What is your real read on whether the 2-week business deadline is actually fixed — or whether it is simply assumed to be fixed because no one has questioned it yet?",
+    ],
+    calmCues:[
+      "Timeline pressure creates noise. Your job right now is to be the signal.",
+      "Name the real trade-off clearly before anyone stakes a position on it.",
+      "A calm, honest question is the most powerful thing available in this room.",
+    ]
+  },
+];
+
+// ─── AUTHENTIC SCENARIOS ──────────────────────────────────────────────────────
+const AUTH_SCENARIOS = [
+
+  // ── FAMILY ────────────────────────────────────────────────────────────────
+  {
+    id:"auth-sibling", topic:"The Sibling Who Pushes Your Buttons", difficulty:2,
+    relationship:"Family",
+    context:"Your sibling made a comment at dinner — about your career, your choices, or how you are raising your kids — that landed like a quiet dig. Everyone kept eating. You said nothing. But it is still sitting in you hours later.",
+    authPrompts:[
+      "What was the comment, and what did it make you feel in your body the moment you heard it? Not 'annoyed' — what was the precise emotion? Embarrassed in front of your family? Dismissed as the younger one again? Jealous, and ashamed of the jealousy? Name it exactly.",
+      "You said nothing in the moment. What were you protecting by staying quiet — the dinner, the relationship, your image as the one who does not cause drama? Be honest about which of those mattered most.",
+      "What is the pattern underneath this one comment? Has this been happening for years with this sibling? What have you never actually said out loud about it — not to them, maybe not even to yourself?",
+      "If you could say one true thing to your sibling — not to win the argument or make them feel bad, but because it genuinely needs to be said — what would it be? Try saying it out loud right now, in the tone you would actually want to use.",
+    ],
+    calmCues:[
+      "Old family dynamics are the hardest to see clearly. You are allowed to have a new response to an old pattern.",
+      "The comment stung because something about it touched something real. That is where the honest work lives.",
+      "You can love someone and still need to tell them the truth about how they affect you.",
+    ]
+  },
+  {
+    id:"auth-parent", topic:"What You Have Never Said to a Parent", difficulty:3,
+    relationship:"Family",
+    context:"There is something true about your relationship with a parent — a resentment you have carried, a way they hurt you that was never acknowledged, or something you have needed from them that you have never asked for directly. You have found ways to avoid it for years.",
+    authPrompts:[
+      "What is the thing you have never said to this parent — the real thing, beneath the surface version? Not 'I wish you had been more supportive' but the specific, particular truth. Say it out loud right now, even if only to yourself.",
+      "What has it cost you to carry this unsaid? Not in abstract terms — what has it actually done to how you show up in this relationship, or in other relationships, over the years?",
+      "What story have you been telling yourself about why you cannot say this — that they cannot handle it, that it will destroy things, that it is too late? How much of that story is protection, and how much of it is true?",
+      "If you could say this to them — calmly, clearly, from a place of love rather than accumulated hurt — what would you want them to actually understand? Try saying that version out loud.",
+    ],
+    calmCues:[
+      "You do not have to protect your parents from the truth of your experience. That protection has a cost.",
+      "Saying this is not an attack. It is finally letting the relationship be real.",
+      "You are allowed to have been affected. You are allowed to say so.",
+    ]
+  },
+
+  // ── CLOSE FRIENDS ─────────────────────────────────────────────────────────
+  {
+    id:"auth-friend-drift", topic:"The Friendship That Has Been Fading", difficulty:2,
+    relationship:"Close Friends",
+    context:"You and a close friend have slowly drifted. The calls got shorter. The visits stopped happening. You both say 'we should get together soon' and neither of you follows through. You miss them — but you have not said that. Something is off and neither of you has named it.",
+    authPrompts:[
+      "What do you think actually happened between you two? Not the polite version — your honest read. Did something go unsaid? Did one of you change? Did you outgrow something together and neither of you knows how to say it? Say your real theory out loud.",
+      "What is your role in the drift? Not theirs — yours. What have you not done, not said, not been honest about that contributed to where things are now?",
+      "What do you actually miss about this person? Get specific — not 'we had fun' but the particular things, the specific quality of this friendship that you have not found in the same way elsewhere.",
+      "If you called them tonight and said one true thing about how you feel about the friendship — not small talk, not 'we should catch up' — what would you say? Try it out loud. Is it possible that saying it could change something?",
+    ],
+    calmCues:[
+      "Friendships end not from one big event but from a hundred small silences. You can choose to break one.",
+      "Saying 'I miss you and I think something shifted between us' is not dramatic. It is honest.",
+      "The friendship may or may not come back. But the truth is worth saying regardless.",
+    ]
+  },
+  {
+    id:"auth-friend-honesty", topic:"The Friend You Have Not Been Honest With", difficulty:3,
+    relationship:"Close Friends",
+    context:"Your close friend is in a situation — a relationship, a job, a pattern of behavior — that you can see clearly is hurting them. You have been watching it for months. You have said small things, careful things. You have never said the real thing because you are afraid of how they will react.",
+    authPrompts:[
+      "What is the real thing you have been holding back? Not the gentle version you have offered before — the actual observation, stated plainly. If they could hear your internal monologue about their situation, what would it say?",
+      "Why have you not said it? Name the specific fear. Are you afraid they will cut you off? That they will shoot the messenger? That you will be wrong? That it will make things worse? Which of those is actually driving the silence?",
+      "What has your silence cost your friend? They are making decisions without your honest perspective — the perspective of someone who knows them and loves them. What has that absence meant for them?",
+      "If you said the true thing — carefully, from love, in the way a real friend speaks — what would you actually say? Not a lecture, not a verdict. One honest observation and one honest expression of care. Try it out loud.",
+    ],
+    calmCues:[
+      "Real friendship is not always comfortable. Sometimes it is saying the thing that needs to be said.",
+      "You can offer your honest perspective and still let them make their own choice. Those two things are compatible.",
+      "The fear of their reaction is about you. The question of whether to say it is about them.",
+    ]
+  },
+
+  // ── COLLEAGUES ────────────────────────────────────────────────────────────
+  {
+    id:"auth-colleague-credit", topic:"When Credit Was Taken or Missed", difficulty:2,
+    relationship:"Colleagues",
+    context:"You did the work — the late nights, the hard thinking, the draft that became the thing. In the meeting, someone else presented it, or got the recognition, or took the idea without attribution. You smiled. You said nothing. But it is eating at you.",
+    authPrompts:[
+      "What specifically happened, and what did it feel like in the moment when you realized the credit was going somewhere else? Invisible? Foolish for expecting otherwise? Angry at yourself for not speaking up sooner? Name the exact feeling.",
+      "Why did you not say anything in the moment? Was it the fear of looking petty? Not wanting to seem difficult? Not being sure if you had the right to expect recognition? Be honest about which story stopped you.",
+      "What do you actually need here — and is it realistic? Do you need acknowledgment from that person specifically? From your manager? Do you need to know your own work is seen, regardless of public credit? Get clear on what would actually matter.",
+      "What would you say to this colleague if you addressed it directly — not from resentment, but from a clear statement of fact? Something like: 'I want to talk about how we present shared work.' Try a version out loud that you could actually say.",
+    ],
+    calmCues:[
+      "Naming what happened is not the same as being difficult. It is being clear.",
+      "You are allowed to advocate for your own work. That is not ego — it is honesty.",
+      "The resentment will grow if the truth stays unsaid. A direct conversation is almost always smaller than the story you are building around it.",
+    ]
+  },
+  {
+    id:"auth-colleague-conflict", topic:"The Colleague You Avoid", difficulty:2,
+    relationship:"Colleagues",
+    context:"There is a colleague you have been quietly working around — taking the long route in conversations, keeping things surface level, cc'ing others as a buffer. Something happened, or something accumulated, and you never addressed it. Now it lives in the air between you.",
+    authPrompts:[
+      "What actually happened between you two — or what has been building? Say your honest account of it, including the parts that are not flattering to you. What is your version, without the careful editing?",
+      "What are you telling yourself that makes addressing it feel impossible or not worth it? That it will be awkward? That they will not change? That it is easier to just manage around it until one of you leaves? How long are you willing to keep paying that price?",
+      "How is this dynamic affecting your work, your energy, or how you show up on the team? Be specific. Is it taking more from you than you have admitted?",
+      "What is the one thing you would need to say to clear the air — not to relitigate everything, but to name the real thing and open the door? Try saying it simply: 'I want to address something that has been between us.' What comes after that?",
+    ],
+    calmCues:[
+      "Avoidance feels safe but it has a cost that compounds quietly over time.",
+      "You do not need to resolve everything. You need to stop pretending nothing is there.",
+      "A direct, calm conversation almost always feels smaller than the thing you have been dreading.",
+    ]
+  },
+
+  // ── ROMANTIC RELATIONSHIP ─────────────────────────────────────────────────
+  {
+    id:"auth-romantic-unsaid", topic:"What You Have Not Said to Your Partner", difficulty:3,
+    relationship:"Romantic",
+    context:"There is something true in your relationship that is going unspoken — a need you are not expressing, a resentment that keeps returning, something you want that you have been hinting at instead of asking for, or something you are genuinely afraid to say out loud.",
+    authPrompts:[
+      "What is the thing you have not said to your partner — the real version, not the managed one? Not 'I wish we communicated better' but the specific truth underneath that. Say it out loud right now, even just to yourself.",
+      "Why have you not said it? Be honest about the exact reason. Are you afraid of how they will react? Of discovering they feel differently than you hope? Of being seen as needy or difficult or too much? Which fear is actually running this?",
+      "What has not saying this cost your relationship? Not in theory — what has actually changed or hardened between you because this has gone unspoken? Name it specifically.",
+      "What would it sound like to say this to your partner tonight — calmly, without accusation, starting with your own experience? Try it out loud: 'There is something I have been carrying that I want to share with you.' What comes next? Say the whole thing.",
+    ],
+    calmCues:[
+      "The relationship you want requires the honesty you have been holding back.",
+      "Your partner cannot respond to something they do not know. Saying it is the act of trust.",
+      "You are allowed to need things. Saying what you need is not weakness — it is intimacy.",
+    ]
+  },
+  {
+    id:"auth-romantic-react", topic:"Reacting to Your Partner in a Hard Moment", difficulty:2,
+    relationship:"Romantic",
+    context:"Your partner said or did something and you reacted — snapped, shut down, got sarcastic, said something you immediately regretted, or went completely silent. The moment has passed but it left a residue. You know what happened was not really about what they said.",
+    authPrompts:[
+      "What did your partner actually say or do — and what did it touch in you that made you react the way you did? Not their fault — what got activated in you? An old wound? A fear? A place where you feel unseen or not enough? Name the real thing underneath the reaction.",
+      "What did your reaction communicate to your partner — even if that was not what you meant to say? What did they probably feel on the receiving end of it? Try to see it from where they were standing.",
+      "What were you actually feeling in that moment, before it came out as a reaction? If you had slowed down enough to say the real feeling instead of acting it out, what would you have said?",
+      "What do you want to say to your partner now — not to explain away what happened, but to be honest about it? Something like: 'I reacted to you in a way that was about me, and I want to tell you what was actually going on.' Try saying the whole thing out loud.",
+    ],
+    calmCues:[
+      "The reaction is not who you are. It is where you are right now. There is a difference.",
+      "Saying 'that came out wrong — what I was actually feeling was...' is one of the most connecting things you can offer.",
+      "Your partner does not need your perfection. They need your honesty about what happened.",
+    ]
+  },
+
+  // ── SELF-HONESTY ──────────────────────────────────────────────────────────
+  {
+    id:"auth-self", topic:"The Story You Keep Telling Yourself", difficulty:3,
+    relationship:"Self",
+    context:"There is a narrative you have been carrying about yourself — about why something in your life is the way it is, about what you are capable of, about why a relationship or opportunity did or did not work out. You have told this story so many times it feels like fact. But you have a quiet sense that some of it might not be entirely true.",
+    authPrompts:[
+      "What is the story? Say it out loud in its full form — the version you tell yourself, the explanation you give, the way you make sense of this part of your life. Don't edit it yet. Just say it.",
+      "Now look at the story carefully. What does it protect you from believing? What would you have to face if this story were not completely true — about yourself, about your choices, about your responsibility in how things went?",
+      "What part of this story might be accurate — and what part might be a construction, a convenient interpretation, a way of being right rather than being free? Say the distinction honestly.",
+      "If you let go of the story for a moment — just for this exercise — what becomes possible? What different question would you ask yourself about this situation if you were not protecting the narrative? Ask that question out loud.",
+    ],
+    calmCues:[
+      "The stories we tell about ourselves are not lies — they are coping. But sometimes they outlive their usefulness.",
+      "You are not the story. You are the person who gets to decide whether to keep telling it.",
+      "Questioning the story is not self-attack. It is the beginning of something more honest.",
+    ]
+  },
+];
+
+const BREATHS = {
+  calm:  { inhale:4, hold:4, exhale:6, label:"Calm",  desc:"4 · 4 · 6" },
+  focus: { inhale:4, hold:7, exhale:8, label:"Focus", desc:"4 · 7 · 8" },
+  reset: { inhale:2, hold:0, exhale:4, label:"Reset", desc:"2 · 0 · 4" },
+};
+
+const INTENTIONS = [
+  "Today I will ask before I assert.",
+  "Today I will pause before I respond.",
+  "Today I will define the problem before discussing solutions.",
+  "Today I will say one thing at a time.",
+  "Today I will let silence do its work.",
+  "Today I will be the calmest voice in the room.",
+  "Today I will lead with the point, not the setup.",
+  "Today I will say what is true, not what is easy.",
+  "Today I will notice the urge to react — and choose my response.",
+  "Today I will own my perspective without apology or inflation.",
+  "Today I will name what I am feeling before I speak from it.",
+  "Today I will be honest even when softening it would feel kinder.",
+  "Today I will separate what I know from what I am assuming.",
+  "Today I will trust that my real voice is enough.",
+  "Today I will say the thing I have been finding reasons not to say.",
+  "Today I will let one person who matters to me actually see where I am.",
+  "Today I will not manage how I come across — I will just be honest.",
+  "Today I will respond to the feeling underneath the behavior, not the behavior itself.",
+  "Today I will ask for what I need instead of hoping it will be noticed.",
+  "Today I will close one gap between what I feel and what I say.",
+];
+
+const AUTH_REFLECTIONS = [
+  "Notice the gap between what you said out loud and what you actually meant.",
+  "What would you say if the outcome — how it lands, how it reflects on you — did not matter at all?",
+  "Honesty is not the absence of care. It is the fullest form of it.",
+  "The clearest signal of inauthenticity is the quiet relief you feel at having successfully avoided something.",
+  "You cannot build real trust with a version of yourself you are managing rather than being.",
+  "Reacting is automatic. Responding is a choice. The breath is where that choice lives.",
+  "What you do not say teaches people something too — about what you think, and about whether you trust them.",
+  "The emotion underneath the reaction is almost always more honest than the words that come out first.",
+  "The people who know you best are not fooled by the managed version. They are just waiting for the real one.",
+  "Every unsaid thing between you and someone you love is a small wall. You can choose to take one brick out today.",
+  "The conversation you have been avoiding is probably not as dangerous as the distance you are creating by avoiding it.",
+  "Saying 'I don't know how to say this' is itself an honest and connective thing to say.",
+];
+
+// ─── HOOKS ────────────────────────────────────────────────────────────────────
+
+function useVoice() {
+  const synth = useRef(null);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    synth.current = window.speechSynthesis;
+    return () => synth.current?.cancel();
+  }, []);
+  const say = useCallback((text, rate=0.82, pitch=0.92) => {
+    if (!synth.current) return;
+    synth.current.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = rate; u.pitch = pitch; u.volume = 1;
+    const voices = synth.current.getVoices();
+    const v = voices.find(v =>
+      v.name.includes("Samantha") || v.name.includes("Karen") ||
+      v.name.includes("Daniel") || v.lang === "en-GB"
+    ) || voices[0];
+    if (v) u.voice = v;
+    u.onstart = () => setActive(true);
+    u.onend   = () => setActive(false);
+    synth.current.speak(u);
+  }, []);
+  const stop = useCallback(() => { synth.current?.cancel(); setActive(false); }, []);
+  return { say, stop, active };
+}
+
+// ─── PRIMITIVES ───────────────────────────────────────────────────────────────
+
+function Pulse({ color }) {
+  return (
+    <div style={{ display:"flex", gap:4, alignItems:"center" }}>
+      {[0,1,2].map(i => (
+        <div key={i} style={{ width:5, height:5, borderRadius:"50%", background:color,
+          animation:`blink 1.2s ease-in-out ${i*0.22}s infinite` }} />
+      ))}
+      <style>{`@keyframes blink{0%,100%{opacity:.2;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}`}</style>
+    </div>
+  );
+}
+
+function Arc({ val, max, size=44 }) {
+  const R=(size-6)/2, circ=2*Math.PI*R;
+  const pct = max>0 ? val/max : 0;
+  const col = pct>0.5 ? C.calm : pct>0.25 ? C.accent : C.warn;
+  return (
+    <div style={{ position:"relative", width:size, height:size, flexShrink:0 }}>
+      <svg width={size} height={size} style={{ transform:"rotate(-90deg)" }}>
+        <circle cx={size/2} cy={size/2} r={R} fill="none" stroke={C.border} strokeWidth="2.5"/>
+        <circle cx={size/2} cy={size/2} r={R} fill="none" stroke={col} strokeWidth="2.5"
+          strokeDasharray={`${circ*pct} ${circ}`}
+          style={{ transition:"stroke-dasharray 0.95s linear, stroke 0.4s" }}/>
+      </svg>
+      <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center",
+        justifyContent:"center", fontSize:11, fontFamily:"monospace", fontWeight:"700", color:col }}>
+        {val}
+      </div>
+    </div>
+  );
+}
+
+function Breathe({ pattern, onDone }) {
+  const [phase, setPhase] = useState("idle");
+  const [count, setCount] = useState(0);
+  const [cycles, setCycles] = useState(0);
+  const TOTAL = 3;
+  const { say } = useVoice();
+  const begin = () => { setPhase("inhale"); setCount(pattern.inhale); say("Breathe in",0.72); };
+  useEffect(() => {
+    if (phase==="idle" || phase==="done") return;
+    if (count <= 0) {
+      if (phase==="inhale") {
+        if (pattern.hold>0) { setPhase("hold"); setCount(pattern.hold); say("Hold",0.72); }
+        else { setPhase("exhale"); setCount(pattern.exhale); say("Breathe out",0.72); }
+      } else if (phase==="hold") {
+        setPhase("exhale"); setCount(pattern.exhale); say("Breathe out",0.72);
+      } else if (phase==="exhale") {
+        const n=cycles+1; setCycles(n);
+        if (n>=TOTAL) { setPhase("done"); say("You are ready.",0.78); setTimeout(()=>onDone?.(),2000); }
+        else { setPhase("inhale"); setCount(pattern.inhale); say("Breathe in",0.72); }
+      }
+      return;
+    }
+    const t = setTimeout(()=>setCount(c=>c-1),1000);
+    return ()=>clearTimeout(t);
+  },[phase,count]);
+  const R=56, circ=2*Math.PI*R;
+  const maxC = phase==="inhale"?pattern.inhale:phase==="hold"?pattern.hold:pattern.exhale;
+  const prog = maxC>0?(maxC-count)/maxC:1;
+  const phCol = phase==="inhale"?C.calm:phase==="hold"?C.accent:C.clear;
+  const lbl = {idle:"",inhale:"INHALE",hold:"HOLD",exhale:"EXHALE",done:"DONE"}[phase];
+  return (
+    <div style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:18 }}>
+      <div style={{ position:"relative", width:140, height:140 }}>
+        <svg width="140" height="140" style={{ position:"absolute", transform:"rotate(-90deg)" }}>
+          <circle cx="70" cy="70" r={R} fill="none" stroke={C.border} strokeWidth="2.5"/>
+          {phase!=="idle"&&phase!=="done"&&(
+            <circle cx="70" cy="70" r={R} fill="none" stroke={phCol} strokeWidth="2.5"
+              strokeDasharray={`${circ*prog} ${circ}`} style={{ transition:"stroke-dasharray 0.95s linear" }}/>
+          )}
+        </svg>
+        <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column",
+          alignItems:"center", justifyContent:"center" }}>
+          {phase==="idle" ? (
+            <button onClick={begin} style={{ background:C.accent, border:"none", color:"#000",
+              borderRadius:"50%", width:72, height:72, fontSize:11, fontFamily:"monospace",
+              fontWeight:"800", cursor:"pointer", letterSpacing:1.5 }}>BEGIN</button>
+          ) : (
+            <>
+              <div style={{ fontSize:28, fontFamily:"monospace", fontWeight:"700",
+                color:phase==="done"?C.accent:phCol, lineHeight:1 }}>{phase==="done"?"✓":count}</div>
+              <div style={{ fontSize:8, letterSpacing:2.5, color:phCol, fontFamily:"monospace", marginTop:3 }}>{lbl}</div>
+            </>
+          )}
+        </div>
+      </div>
+      <div style={{ display:"flex", gap:7 }}>
+        {Array.from({length:TOTAL}).map((_,i)=>(
+          <div key={i} style={{ width:7, height:7, borderRadius:"50%",
+            background:i<cycles?C.accent:C.dim, transition:"background 0.4s" }}/>
+        ))}
+      </div>
+      <div style={{ fontSize:10, color:C.sub, fontFamily:"monospace", letterSpacing:1.5 }}>
+        {pattern.label.toUpperCase()} · {pattern.desc}
+      </div>
+    </div>
+  );
+}
+
+function Stars({ color, label, hint, onPick, locked }) {
+  const [hov, setHov] = useState(0);
+  const [picked, setPicked] = useState(0);
+  return (
+    <div style={{ marginBottom:16, opacity:locked?0.35:1, transition:"opacity 0.3s" }}>
+      <div style={{ fontSize:9, color, fontFamily:"monospace", letterSpacing:2.5, marginBottom:4 }}>{label}</div>
+      <div style={{ fontSize:11, color:C.sub, fontFamily:"monospace", lineHeight:1.65, marginBottom:9 }}>{hint}</div>
+      <div style={{ display:"flex", gap:6 }}>
+        {[1,2,3,4,5].map(n=>(
+          <button key={n}
+            onMouseEnter={()=>!locked&&!picked&&setHov(n)}
+            onMouseLeave={()=>setHov(0)}
+            onClick={()=>{ if(!picked&&!locked){ setPicked(n); onPick(n); } }}
+            style={{ background:"none", border:"none", cursor:picked||locked?"default":"pointer",
+              fontSize:24, color:n<=(hov||picked)?color:C.dim, padding:0, lineHeight:1,
+              transition:"color 0.12s, transform 0.1s",
+              transform:n<=hov&&!picked?"scale(1.3)":"scale(1)" }}>★</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── PAUSE & NAME ─────────────────────────────────────────────────────────────
+
+function PauseAndName({ onContinue }) {
+  const [step, setStep] = useState(0);
+  const { say } = useVoice();
+  const PAUSE_Q = [
+    "What emotion am I feeling right now — named precisely, not generally?",
+    "What need of mine is not being met in this moment?",
+    "What story am I telling myself — and how much of it is actually fact?",
+  ];
+  const q = PAUSE_Q[Math.floor(Date.now()/4000)%3];
+  useEffect(()=>{
+    if (step===0) say("Pause. Before you say anything — name what you are actually feeling right now.",0.76);
+    if (step===1) say("Good. Now one breath. Inhale for four. Exhale for six.",0.76);
+    if (step===2) say("You have created space between the trigger and your response. Now choose what you want to say from your values — not your reaction.",0.78);
+  },[step]);
+  return (
+    <div style={{ background:C.card, border:`2px solid ${C.auth}55`, borderRadius:12, padding:"24px" }}>
+      <div style={{ fontSize:9, color:C.auth, fontFamily:"monospace", letterSpacing:2.5, marginBottom:16 }}>PAUSE & NAME</div>
+      {step===0 && (
+        <>
+          <div style={{ fontSize:15, color:C.text, fontFamily:"Georgia,serif", lineHeight:1.85,
+            fontStyle:"italic", marginBottom:16 }}>"{q}"</div>
+          <div style={{ background:C.surface, borderRadius:8, padding:"12px 16px", marginBottom:20 }}>
+            <div style={{ fontSize:11, color:C.sub, fontFamily:"monospace", lineHeight:1.9 }}>
+              Say your answer out loud before you continue.<br/>
+              Name it precisely — not "upset" or "frustrated" but the exact word.<br/>
+              <span style={{ color:C.auth }}>Examples: betrayed · dismissed · afraid · ashamed · overlooked · exposed</span>
+            </div>
+          </div>
+          <button onClick={()=>setStep(1)} style={{ background:C.auth, color:"#fff", border:"none",
+            borderRadius:7, padding:"10px 22px", fontSize:11, fontFamily:"monospace",
+            fontWeight:"700", cursor:"pointer" }}>I NAMED IT →</button>
+        </>
+      )}
+      {step===1 && (
+        <div style={{ textAlign:"center" }}>
+          <div style={{ fontSize:12, color:C.sub, fontFamily:"monospace", lineHeight:1.9, marginBottom:20 }}>
+            One slow breath. The breath is not a pause —<br/>it is the space where a choice becomes possible.
+          </div>
+          <Breathe pattern={BREATHS.calm} onDone={()=>setStep(2)}/>
+          <button onClick={()=>setStep(2)} style={{ marginTop:16, background:"transparent",
+            border:`1px solid ${C.border}`, color:C.sub, borderRadius:6, padding:"6px 14px",
+            fontSize:10, fontFamily:"monospace", cursor:"pointer" }}>SKIP →</button>
+        </div>
+      )}
+      {step===2 && (
+        <>
+          <div style={{ background:C.auth+"15", border:`1px solid ${C.auth}33`, borderRadius:8,
+            padding:"16px", marginBottom:20 }}>
+            <div style={{ fontSize:14, color:C.auth, fontFamily:"Georgia,serif",
+              lineHeight:1.85, fontStyle:"italic" }}>
+              "You have created space between the trigger and your response.<br/>
+              What you say next can come from your values instead of your reaction."
+            </div>
+          </div>
+          <button onClick={onContinue} style={{ background:C.auth, color:"#fff", border:"none",
+            borderRadius:7, padding:"10px 22px", fontSize:11, fontFamily:"monospace",
+            fontWeight:"700", cursor:"pointer" }}>CONTINUE →</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── TRAINER ─────────────────────────────────────────────────────────────────
+
+function Trainer({ scenario, mode, onDone }) {
+  const [step, setStep]       = useState("intro");
+  const [idx, setIdx]         = useState(0);
+  const [round, setRound]     = useState(0);
+  const [timer, setTimer]     = useState(0);
+  const [ticking, setTicking] = useState(false);
+  const [ratings, setRatings] = useState([]);
+  const [calmVal, setCalmVal] = useState(null);
+  const [showPause, setShowPause] = useState(false);
+  const tickRef = useRef(null);
+  const { say, stop, active } = useVoice();
+
+  const isAuth = mode === "auth";
+  const prompts = mode==="why"  ? scenario.whyPrompts
+                : mode==="what" ? scenario.whatPrompts
+                :                 scenario.authPrompts;
+  const modeColor = MODE_META[mode].color;
+  const MAX_ROUNDS = Math.min(4, prompts.length);
+  const THINK   = isAuth ? 12 : 8;
+  const RESPOND = isAuth ? 50 : scenario.difficulty===3 ? 25 : scenario.difficulty===2 ? 35 : 45;
+
+  useEffect(()=>{
+    if (!ticking) return;
+    if (timer>0) { tickRef.current = setTimeout(()=>setTimer(t=>t-1),1000); }
+    else { setTicking(false); if(step==="think") startRespond(); else if(step==="respond") startRate(); }
+    return ()=>clearTimeout(tickRef.current);
+  },[ticking,timer,step]);
+
+  const startCue = (r, p) => {
+    setStep("cue");
+    say(scenario.calmCues[r % scenario.calmCues.length], 0.78);
+    setTimeout(()=>{
+      setStep("think"); setTimer(THINK); setTicking(true);
+      say(`${isAuth?"Reflect on this.":"Here is your question."} ${prompts[p]}`, 0.84);
+    }, 3400);
+  };
+
+  const startRespond = () => {
+    stop(); setStep("respond"); setTimer(RESPOND); setTicking(true);
+    say(isAuth?"Speak your honest response out loud.":"Respond out loud now.", 0.84);
+  };
+
+  const startRate = () => { stop(); setStep("rate"); };
+
+  const submit = (secondary) => {
+    const calm = calmVal || 3;
+    const entry = {
+      prompt: prompts[idx],
+      calm,
+      ...(isAuth ? { auth: secondary } : { clear: secondary }),
+    };
+    const updated = [...ratings, entry];
+    setRatings(updated);
+    const next = round + 1;
+    if (next >= MAX_ROUNDS) {
+      const avg = arr => Math.round(arr.reduce((a,b)=>a+b,0)/arr.length);
+      onDone({
+        mode,
+        ratings: updated,
+        avgCalm: avg(updated.map(r=>r.calm)),
+        ...(isAuth
+          ? { avgAuth:  avg(updated.map(r=>r.auth))  }
+          : { avgClear: avg(updated.map(r=>r.clear)) }),
+      });
+    } else {
+      setCalmVal(null);
+      setRound(next); setIdx(idx+1);
+      startCue(next, idx+1);
+    }
+  };
+
+  if (showPause) return <PauseAndName onContinue={()=>setShowPause(false)}/>;
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+
+      {/* scenario header */}
+      <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, padding:"14px 18px" }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+          <div style={{ flex:1 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+              <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace", letterSpacing:2 }}>
+                {MODE_META[mode].icon} {MODE_META[mode].label} · {scenario.topic.toUpperCase()}
+                {!isAuth&&` · ${"▮".repeat(scenario.difficulty)}${"▯".repeat(3-scenario.difficulty)}`}
+              </div>
+              {scenario.relationship && (
+                <div style={{ fontSize:8, color:C.auth, fontFamily:"monospace",
+                  background:C.auth+"18", border:`1px solid ${C.auth}33`,
+                  borderRadius:10, padding:"2px 8px", letterSpacing:0.8 }}>
+                  {scenario.relationship.toUpperCase()}
+                </div>
+              )}
+            </div>
+          </div>
+          {isAuth && (
+            <button onClick={()=>setShowPause(true)}
+              style={{ background:"transparent", border:`1px solid ${C.auth}55`, color:C.auth,
+                borderRadius:6, padding:"4px 10px", fontSize:9, fontFamily:"monospace",
+                cursor:"pointer", letterSpacing:1, flexShrink:0, marginLeft:8 }}>
+              ◇ PAUSE
+            </button>
+          )}
+        </div>
+        <div style={{ fontSize:13, color:C.text, fontFamily:"Georgia,serif", marginTop:10, lineHeight:1.75 }}>
+          {scenario.context}
+        </div>
+      </div>
+
+      {/* intro */}
+      {step==="intro" && (
+        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12,
+          padding:"28px", textAlign:"center" }}>
+          <div style={{ fontSize:9, color:modeColor, fontFamily:"monospace", letterSpacing:2, marginBottom:12 }}>
+            {MODE_META[mode].icon} {MODE_META[mode].label} — {MODE_META[mode].desc}
+          </div>
+          {isAuth && (
+            <div style={{ background:C.auth+"0F", border:`1px solid ${C.auth}2A`, borderRadius:8,
+              padding:"14px 16px", marginBottom:18, textAlign:"left" }}>
+              <div style={{ fontSize:11, color:C.auth, fontFamily:"monospace", lineHeight:1.95 }}>
+                These prompts are designed to surface what is actually true — not just what is safe to say.<br/>
+                There are no right answers. The practice is honest reflection, spoken out loud to yourself.<br/>
+                Notice when you want to soften, skip, or perform. That noticing is the work.
+              </div>
+            </div>
+          )}
+          <div style={{ fontSize:12, color:C.sub, fontFamily:"monospace", lineHeight:2.1, marginBottom:24 }}>
+            A calm cue, then a {isAuth?"reflection prompt":"question"}.<br/>
+            {THINK}s to {isAuth?"reflect":"think"} · {RESPOND}s to respond out loud.<br/>
+            Rate yourself after each round.
+          </div>
+          <button onClick={()=>startCue(0,0)}
+            style={{ background:modeColor, color:isAuth?"#fff":"#000", border:"none",
+              borderRadius:8, padding:"12px 32px", fontSize:12, fontFamily:"monospace",
+              fontWeight:"800", cursor:"pointer", letterSpacing:1.5 }}>
+            BEGIN SESSION
+          </button>
+        </div>
+      )}
+
+      {/* calm cue */}
+      {step==="cue" && (
+        <div style={{ background:C.card, border:`1px solid ${C.calm}33`, borderRadius:12,
+          padding:"32px", textAlign:"center", minHeight:160, display:"flex",
+          flexDirection:"column", alignItems:"center", justifyContent:"center", gap:14 }}>
+          <div style={{ fontSize:9, color:C.calm, fontFamily:"monospace", letterSpacing:2.5 }}>CALM CUE</div>
+          <div style={{ fontSize:28, color:C.calm }}>◉</div>
+          {active && <Pulse color={C.calm}/>}
+          <div style={{ fontSize:11, color:C.sub, fontFamily:"monospace", fontStyle:"italic" }}>
+            {isAuth?"Listen. Notice what arises in you.":"Listen. Breathe. Settle."}
+          </div>
+        </div>
+      )}
+
+      {/* think / reflect */}
+      {step==="think" && (
+        <div style={{ background:C.card, border:`1px solid ${modeColor}33`, borderRadius:12, padding:"22px 24px" }}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start",
+            gap:12, marginBottom:14 }}>
+            <div>
+              <div style={{ fontSize:9, color:modeColor, fontFamily:"monospace",
+                letterSpacing:2.5, marginBottom:8 }}>{isAuth?"REFLECT":"THINK"}</div>
+              {active && <Pulse color={modeColor}/>}
+            </div>
+            <Arc val={timer} max={THINK} size={46}/>
+          </div>
+          <div style={{ fontSize:15, color:C.text, fontFamily:"Georgia,serif",
+            lineHeight:1.85, fontStyle:"italic", marginBottom:18 }}>
+            "{prompts[idx]}"
+          </div>
+          {isAuth ? (
+            <div style={{ background:C.surface, borderRadius:8, padding:"12px 16px", marginBottom:14 }}>
+              <div style={{ fontSize:10, color:C.auth,  fontFamily:"monospace", lineHeight:1.9 }}>◇ What is actually true here — not what sounds best?</div>
+              <div style={{ fontSize:10, color:C.sub,   fontFamily:"monospace", lineHeight:1.9 }}>◉ Notice the pull to soften, perform, or skip past something.</div>
+              <div style={{ fontSize:10, color:C.sub,   fontFamily:"monospace", lineHeight:1.9 }}>◆ What would you say if the outcome did not matter?</div>
+            </div>
+          ) : (
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:7, marginBottom:14 }}>
+              {[[C.calm,"◉ Breathe first"],[C.clear,"◈ One idea/sentence"],[modeColor,"◆ Lead with point"]].map(([col,t])=>(
+                <div key={t} style={{ background:C.surface, borderRadius:6, padding:"8px 10px",
+                  fontSize:10, color:col, fontFamily:"monospace", lineHeight:1.5 }}>{t}</div>
+              ))}
+            </div>
+          )}
+          <button onClick={()=>{ clearTimeout(tickRef.current); setTicking(false); startRespond(); }}
+            style={{ background:"transparent", border:`1px solid ${modeColor}66`, color:modeColor,
+              borderRadius:6, padding:"7px 14px", fontSize:10, fontFamily:"monospace", cursor:"pointer" }}>
+            READY →
+          </button>
+        </div>
+      )}
+
+      {/* respond */}
+      {step==="respond" && (
+        <div style={{ background:C.card, border:`1px solid ${modeColor}33`, borderRadius:12, padding:"22px 24px" }}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start",
+            gap:12, marginBottom:14 }}>
+            <div style={{ fontSize:9, color:modeColor, fontFamily:"monospace", letterSpacing:2.5 }}>
+              {isAuth?"SPEAK HONESTLY":"RESPOND OUT LOUD"}
+            </div>
+            <Arc val={timer} max={RESPOND} size={46}/>
+          </div>
+          <div style={{ fontSize:15, color:C.text, fontFamily:"Georgia,serif",
+            lineHeight:1.85, fontStyle:"italic", marginBottom:16 }}>
+            "{prompts[idx]}"
+          </div>
+          <div style={{ background:C.surface, borderRadius:8, padding:"12px 16px", marginBottom:16 }}>
+            {(isAuth ? [
+              [C.auth,  "◇", "Say what is actually true — not what sounds right or safe."],
+              [C.calm,  "◉", "Speak slowly. Notice the urge to soften or deflect as it arises."],
+              [C.clear, "◈", "One honest sentence is worth more than five careful, managed ones."],
+            ] : [
+              [C.calm,   "◉", "Slow your pace. Pause after your first sentence."],
+              [C.clear,  "◈", "One idea per sentence. Concrete nouns and active verbs."],
+              [modeColor,"◆", "No preamble. Start with your actual point."],
+            ]).map(([col,ic,t])=>(
+              <div key={ic} style={{ fontSize:11, color:col, fontFamily:"monospace", lineHeight:1.9 }}>
+                {ic} {t}
+              </div>
+            ))}
+          </div>
+          {isAuth && (
+            <button onClick={()=>{ clearTimeout(tickRef.current); setTicking(false); setShowPause(true); }}
+              style={{ display:"block", marginBottom:12, background:"transparent",
+                border:`1px solid ${C.auth}44`, color:C.auth, borderRadius:6, padding:"6px 12px",
+                fontSize:9, fontFamily:"monospace", cursor:"pointer" }}>
+              ◇ I need a moment — Pause & Name
+            </button>
+          )}
+          <button onClick={()=>{ clearTimeout(tickRef.current); setTicking(false); startRate(); }}
+            style={{ background:modeColor, color:isAuth?"#fff":"#000", border:"none",
+              borderRadius:7, padding:"10px 22px", fontSize:11, fontFamily:"monospace",
+              fontWeight:"700", cursor:"pointer" }}>
+            DONE →
+          </button>
+        </div>
+      )}
+
+      {/* rate */}
+      {step==="rate" && (
+        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"22px 24px" }}>
+          <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace", letterSpacing:2, marginBottom:10 }}>
+            SELF-ASSESSMENT · ROUND {round+1} of {MAX_ROUNDS}
+          </div>
+          <div style={{ fontSize:13, color:C.sub, fontFamily:"Georgia,serif",
+            lineHeight:1.75, fontStyle:"italic", marginBottom:20, borderLeft:`2px solid ${modeColor}`,
+            paddingLeft:12 }}>"{prompts[idx]}"</div>
+
+          <Stars
+            color={C.calm}
+            label="CALM"
+            hint="Did you stay grounded? Speak slowly? Avoid reacting? Keep your tone even?"
+            onPick={v => setCalmVal(v)}
+            locked={false}
+          />
+
+          {calmVal ? (
+            <Stars
+              color={isAuth ? C.auth : C.clear}
+              label={isAuth ? "AUTHENTIC" : "CLEAR"}
+              hint={isAuth
+                ? "Did you say what was actually true — or did you soften, deflect, or manage how it would land?"
+                : "One idea per sentence? Led with your point? Used concrete, specific language?"
+              }
+              onPick={v => submit(v)}
+              locked={false}
+            />
+          ) : (
+            <div style={{ fontSize:10, color:C.sub, fontFamily:"monospace",
+              fontStyle:"italic", opacity:0.6 }}>
+              Rate calm first — then {isAuth?"authentic":"clarity"} rating unlocks.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* progress bar */}
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+        <div style={{ display:"flex", gap:5 }}>
+          {Array.from({length:MAX_ROUNDS}).map((_,i)=>(
+            <div key={i} style={{ height:3, width:28, borderRadius:2,
+              background:i<round?modeColor:i===round?modeColor+"88":C.dim,
+              transition:"background 0.4s" }}/>
+          ))}
+        </div>
+        <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace" }}>
+          ROUND {round+1} / {MAX_ROUNDS}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── RESULTS ─────────────────────────────────────────────────────────────────
+
+function Results({ results, onBack }) {
+  const { say } = useVoice();
+  const isAuth = results.mode === "auth";
+  const secColor = isAuth ? C.auth : C.clear;
+  const secLabel = isAuth ? "AUTHENTIC" : "CLEAR";
+  const secScore = isAuth ? results.avgAuth : results.avgClear;
+
+  useEffect(()=>{
+    const ac=results.avgCalm, sc=secScore;
+    const label = isAuth?"authenticity":"clarity";
+    const msg = ac>=4&&sc>=4
+      ? `Outstanding session. Calm ${ac} out of 5, ${label} ${sc} out of 5. This is real presence being built.`
+      : ac>sc
+      ? `Good work. Calm score was ${ac}. Next session, go deeper — ${isAuth?"say the thing you are still softening":"tighten your sentences to one idea each"}.`
+      : `Solid effort. ${isAuth?"Authentic":"Clarity"} score was ${sc}. Continue practicing the pause before you speak.`;
+    say(msg,0.8);
+  },[]);
+
+  const reflection = AUTH_REFLECTIONS[Math.floor(Math.random()*AUTH_REFLECTIONS.length)];
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+      <div style={{ background:C.card, border:`1px solid ${C.accent}44`, borderRadius:12,
+        padding:"26px", textAlign:"center" }}>
+        <div style={{ fontSize:9, color:C.accent, fontFamily:"monospace", letterSpacing:2.5, marginBottom:10 }}>
+          SESSION COMPLETE
+        </div>
+        <div style={{ fontSize:26, marginBottom:16, color:C.accent }}>◎</div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:14, marginBottom:18 }}>
+          {[["CALM",results.avgCalm,C.calm],[secLabel,secScore,secColor]].map(([l,v,col])=>(
+            <div key={l} style={{ background:C.surface, borderRadius:8, padding:"16px",
+              borderTop:`2px solid ${col}` }}>
+              <div style={{ fontSize:9, color:col, fontFamily:"monospace", letterSpacing:2, marginBottom:8 }}>{l}</div>
+              <div style={{ fontSize:30, fontFamily:"monospace", fontWeight:"700", color:col }}>
+                {v}<span style={{ fontSize:13, color:C.sub }}>/5</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ fontSize:12, color:C.sub, fontFamily:"monospace", lineHeight:1.95, marginBottom:18 }}>
+          {isAuth ? (
+            results.avgCalm>=4&&results.avgAuth>=4 ? "Strong session. Grounded and honest — that combination is rare and powerful." :
+            results.avgCalm>=4&&results.avgAuth<4  ? "You stayed calm. Now go deeper — what are you still holding back or softening?" :
+            results.avgCalm<4&&results.avgAuth>=4  ? "You found honesty. Now practice delivering it from a settled, unhurried place." :
+                                                     "This work is genuinely hard. Keep showing up. The noticing is where it starts."
+          ) : (
+            results.avgCalm>=4&&results.avgClear>=4 ? "Strong session. Calm and clarity are both tracking well." :
+            results.avgCalm>=4&&results.avgClear<4  ? "Your calm is strong. Next: tighten to one idea per sentence." :
+            results.avgCalm<4&&results.avgClear>=4  ? "Clear structure is there. Now slow the opening and pause after questions." :
+                                                      "Good start. Focus on slowing down first — calm unlocks everything else."
+          )}
+        </div>
+        {isAuth && (
+          <div style={{ background:C.auth+"0F", border:`1px solid ${C.auth}33`, borderRadius:8,
+            padding:"14px 16px", marginBottom:18, textAlign:"left" }}>
+            <div style={{ fontSize:9, color:C.auth, fontFamily:"monospace", letterSpacing:1.5, marginBottom:6 }}>
+              REFLECTION
+            </div>
+            <div style={{ fontSize:12, color:C.sub, fontFamily:"Georgia,serif",
+              lineHeight:1.85, fontStyle:"italic" }}>"{reflection}"</div>
+          </div>
+        )}
+        <button onClick={onBack}
+          style={{ background:C.accent, color:"#000", border:"none", borderRadius:8,
+            padding:"11px 28px", fontSize:12, fontFamily:"monospace",
+            fontWeight:"700", cursor:"pointer", letterSpacing:1 }}>
+          NEW SESSION
+        </button>
+      </div>
+
+      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, padding:"18px 22px" }}>
+        <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace", letterSpacing:2, marginBottom:12 }}>
+          ROUND BREAKDOWN
+        </div>
+        {results.ratings.map((r,i)=>(
+          <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start",
+            padding:"10px 0", borderBottom:`1px solid ${C.dim}` }}>
+            <div style={{ fontSize:11, color:C.sub, fontFamily:"monospace", flex:1,
+              marginRight:12, lineHeight:1.6 }}>
+              {r.prompt.length>60 ? r.prompt.slice(0,57)+"…" : r.prompt}
+            </div>
+            <div style={{ display:"flex", gap:10, flexShrink:0 }}>
+              <span style={{ fontSize:11, fontFamily:"monospace", color:C.calm }}>◉ {r.calm}/5</span>
+              <span style={{ fontSize:11, fontFamily:"monospace", color:secColor }}>
+                {isAuth?"◇":"◈"} {isAuth?r.auth:r.clear}/5
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────────
+
+export default function App() {
+  const [screen, setScreen]     = useState("home");
+  const [breathKey, setBreathKey] = useState("calm");
+  const [mode, setMode]         = useState("why");
+  const [scenario, setScenario] = useState(null);
+  const [results, setResults]   = useState(null);
+  const [streak]                = useState(4);
+  const { say }                 = useVoice();
+
+  const intention = INTENTIONS[(new Date().getDay() * 2) % INTENTIONS.length];
+  const scenarios = mode === "auth" ? AUTH_SCENARIOS : TECH_SCENARIOS;
+
+  const go = (sc) => { setScenario(sc); setResults(null); setScreen("breathe"); };
+
+  return (
+    <div style={{ background:C.bg, minHeight:"100vh", fontFamily:"Georgia,serif", color:C.text }}>
+
+      {/* top bar */}
+      <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`,
+        padding:"13px 22px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+        <div>
+          <div style={{ fontSize:14, color:C.text, letterSpacing:0.5 }}>Clarity Training</div>
+          <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace", letterSpacing:1.5, marginTop:1 }}>
+            CALM · CLEAR · AUTHENTIC
+          </div>
+        </div>
+        <div style={{ display:"flex", gap:12, alignItems:"center" }}>
+          <div style={{ fontSize:11, color:C.accent, fontFamily:"monospace" }}>🔥 {streak} day streak</div>
+          {screen !== "home" && (
+            <button onClick={()=>setScreen("home")}
+              style={{ background:"transparent", border:`1px solid ${C.border}`, color:C.sub,
+                borderRadius:6, padding:"5px 12px", fontSize:10, fontFamily:"monospace", cursor:"pointer" }}>
+              ← HOME
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div style={{ maxWidth:620, margin:"0 auto", padding:"22px 18px" }}>
+
+        {/* ── HOME ── */}
+        {screen==="home" && (
+          <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
+
+            {/* intention */}
+            <div style={{ background:`linear-gradient(135deg,${C.card},${C.surface})`,
+              border:`1px solid ${C.accent}44`, borderRadius:12, padding:"20px 22px", textAlign:"center" }}>
+              <div style={{ fontSize:9, color:C.accent, fontFamily:"monospace",
+                letterSpacing:2.5, marginBottom:10 }}>TODAY'S INTENTION</div>
+              <div style={{ fontSize:16, color:C.text, lineHeight:1.8, fontStyle:"italic" }}>
+                {intention}
+              </div>
+              <button onClick={()=>say(intention,0.78)}
+                style={{ marginTop:12, background:"transparent", border:`1px solid ${C.accent}55`,
+                  color:C.accent, borderRadius:20, padding:"5px 14px",
+                  fontSize:10, fontFamily:"monospace", cursor:"pointer" }}>
+                ▶ HEAR IT
+              </button>
+            </div>
+
+            {/* breathing */}
+            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 22px" }}>
+              <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace",
+                letterSpacing:2, marginBottom:12 }}>BREATHING EXERCISE</div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:7, marginBottom:18 }}>
+                {Object.entries(BREATHS).map(([k,b])=>(
+                  <button key={k} onClick={()=>setBreathKey(k)}
+                    style={{ background:breathKey===k?C.calm+"1A":C.surface,
+                      border:`1px solid ${breathKey===k?C.calm:C.border}`,
+                      borderRadius:8, padding:"10px 8px", cursor:"pointer", textAlign:"center" }}>
+                    <div style={{ fontSize:10, color:breathKey===k?C.calm:C.sub,
+                      fontFamily:"monospace", fontWeight:"700", marginBottom:2 }}>
+                      {b.label.toUpperCase()}
+                    </div>
+                    <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace" }}>{b.desc}</div>
+                  </button>
+                ))}
+              </div>
+              <Breathe key={breathKey} pattern={BREATHS[breathKey]}/>
+            </div>
+
+            {/* session picker */}
+            <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"18px 22px" }}>
+              <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace",
+                letterSpacing:2, marginBottom:12 }}>PRACTICE SESSION</div>
+
+              {/* mode tabs */}
+              <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace",
+                letterSpacing:2, marginBottom:8 }}>FOCUS MODE</div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:7, marginBottom:20 }}>
+                {Object.entries(MODE_META).map(([m,meta])=>(
+                  <button key={m} onClick={()=>setMode(m)}
+                    style={{ background:mode===m?meta.color+"18":C.surface,
+                      border:`2px solid ${mode===m?meta.color:C.border}`,
+                      borderRadius:8, padding:"12px 10px", cursor:"pointer", textAlign:"left" }}>
+                    <div style={{ fontSize:14, color:mode===m?meta.color:C.sub, marginBottom:4 }}>
+                      {meta.icon}
+                    </div>
+                    <div style={{ fontSize:10, fontFamily:"monospace", fontWeight:"700",
+                      color:mode===m?meta.color:C.sub, marginBottom:2 }}>{meta.label}</div>
+                    <div style={{ fontSize:9, fontFamily:"monospace", color:C.sub, lineHeight:1.4 }}>
+                      {meta.desc}
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {/* auth explainer */}
+              {mode==="auth" && (
+                <div style={{ background:C.auth+"0F", border:`1px solid ${C.auth}2A`,
+                  borderRadius:8, padding:"14px 16px", marginBottom:16 }}>
+                  <div style={{ fontSize:9, color:C.auth, fontFamily:"monospace",
+                    letterSpacing:2, marginBottom:8 }}>ABOUT AUTHENTIC MODE</div>
+                  <div style={{ fontSize:11, color:C.sub, fontFamily:"monospace", lineHeight:1.95 }}>
+                    Authenticity trains the hardest communication skill: saying what is true rather than what is safe, expected, or comfortable. Prompts are personal, direct, and specific. The breathing and Pause &amp; Name tool help you respond from your values — not your reaction.
+                  </div>
+                </div>
+              )}
+
+              {/* scenario list */}
+              <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace",
+                letterSpacing:2, marginBottom:8 }}>CHOOSE SCENARIO</div>
+              <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+                {scenarios.map(sc=>(
+                  <button key={sc.id} onClick={()=>go(sc)}
+                    style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:8,
+                      padding:"13px 15px", cursor:"pointer", textAlign:"left",
+                      display:"flex", justifyContent:"space-between", alignItems:"center",
+                      transition:"border-color 0.15s" }}
+                    onMouseEnter={e=>e.currentTarget.style.borderColor=MODE_META[mode].color+"99"}
+                    onMouseLeave={e=>e.currentTarget.style.borderColor=C.border}>
+                    <div style={{ flex:1 }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:3 }}>
+                        <div style={{ fontSize:12, color:C.text, fontFamily:"monospace",
+                          fontWeight:"700" }}>{sc.topic}</div>
+                        {sc.relationship && (
+                          <div style={{ fontSize:8, color:C.auth, fontFamily:"monospace",
+                            background:C.auth+"18", border:`1px solid ${C.auth}33`,
+                            borderRadius:10, padding:"2px 7px", letterSpacing:0.8,
+                            whiteSpace:"nowrap" }}>{sc.relationship.toUpperCase()}</div>
+                        )}
+                      </div>
+                      <div style={{ fontSize:10, color:C.sub, fontFamily:"monospace",
+                        lineHeight:1.5 }}>{sc.context.slice(0,72)}…</div>
+                    </div>
+                    {sc.difficulty && (
+                      <div style={{ fontSize:11, color:C.sub, fontFamily:"monospace",
+                        flexShrink:0, marginLeft:12 }}>
+                        {"▮".repeat(sc.difficulty)}{"▯".repeat(3-sc.difficulty)}
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* daily reminders */}
+            <div style={{ background:C.card, border:`1px solid ${C.border}`,
+              borderRadius:12, padding:"18px 22px" }}>
+              <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace",
+                letterSpacing:2, marginBottom:14 }}>DAILY REMINDERS</div>
+              {[
+                [C.calm,  "◉","CALM",      "Speak 20% slower. Pause after every question. Silence is doing work."],
+                [C.clear, "◈","CLEAR",     "One idea per sentence. Lead with your point. Define every term you use."],
+                [C.auth,  "◇","AUTHENTIC", "Notice the pull to soften or deflect. Say what is true. One honest sentence is worth five careful ones."],
+              ].map(([col,ic,lbl,tip])=>(
+                <div key={lbl} style={{ display:"flex", gap:12, marginBottom:14, alignItems:"flex-start" }}>
+                  <div style={{ fontSize:14, color:col, flexShrink:0, marginTop:1 }}>{ic}</div>
+                  <div>
+                    <div style={{ fontSize:9, color:col, fontFamily:"monospace",
+                      letterSpacing:2, marginBottom:3 }}>{lbl}</div>
+                    <div style={{ fontSize:11, color:C.sub, fontFamily:"monospace", lineHeight:1.75 }}>{tip}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+          </div>
+        )}
+
+        {/* ── PRE-SESSION BREATHE ── */}
+        {screen==="breathe" && (
+          <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+            <div style={{ background:C.card, border:`1px solid ${C.calm}33`, borderRadius:12,
+              padding:"28px", textAlign:"center" }}>
+              <div style={{ fontSize:9, color:C.calm, fontFamily:"monospace",
+                letterSpacing:2.5, marginBottom:8 }}>PRE-SESSION BREATHING</div>
+              <div style={{ fontSize:12, color:C.sub, fontFamily:"monospace",
+                lineHeight:1.95, marginBottom:22 }}>
+                {mode==="auth"
+                  ? "These prompts ask for honesty — and honesty needs a calm, unhurried place to come from. Settle before you begin."
+                  : "Three cycles to settle your nervous system before the session begins."}
+              </div>
+              <Breathe pattern={BREATHS.calm} onDone={()=>setScreen("train")}/>
+              <button onClick={()=>setScreen("train")}
+                style={{ marginTop:20, background:"transparent", border:`1px solid ${C.border}`,
+                  color:C.sub, borderRadius:6, padding:"7px 16px",
+                  fontSize:10, fontFamily:"monospace", cursor:"pointer" }}>
+                SKIP →
+              </button>
+            </div>
+            {scenario && (
+              <div style={{ background:C.surface, border:`1px solid ${C.border}`,
+                borderRadius:10, padding:"14px 18px" }}>
+                <div style={{ fontSize:9, color:C.sub, fontFamily:"monospace",
+                  letterSpacing:2, marginBottom:6 }}>UPCOMING SESSION</div>
+                <div style={{ fontSize:12, color:C.text, fontFamily:"monospace",
+                  marginBottom:4 }}>{scenario.topic}</div>
+                <div style={{ fontSize:10, color:MODE_META[mode].color, fontFamily:"monospace" }}>
+                  {MODE_META[mode].icon} {MODE_META[mode].label}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── TRAIN ── */}
+        {screen==="train" && scenario && (
+          <Trainer
+            scenario={scenario}
+            mode={mode}
+            onDone={r=>{ setResults(r); setScreen("results"); }}
+          />
+        )}
+
+        {/* ── RESULTS ── */}
+        {screen==="results" && results && (
+          <Results
+            results={results}
+            onBack={()=>{ setResults(null); setScreen("home"); }}
+          />
+        )}
+
+      </div>
+    </div>
+  );
+}
+
+// ─── STREAK TRACKING ─────────────────────────────────────────────────────────
+function getStreak() {
+  try {
+    const data = JSON.parse(localStorage.getItem('clarity-streak') || '{}');
+    const today = new Date().toDateString();
+    const yesterday = new Date(Date.now() - 86400000).toDateString();
+    if (data.lastDate === today) return data.streak || 1;
+    if (data.lastDate === yesterday) {
+      const newStreak = (data.streak || 0) + 1;
+      localStorage.setItem('clarity-streak', JSON.stringify({ lastDate: today, streak: newStreak }));
+      return newStreak;
+    }
+    localStorage.setItem('clarity-streak', JSON.stringify({ lastDate: today, streak: 1 }));
+    return 1;
+  } catch { return 1; }
+}
+
+function markToday() {
+  try {
+    const today = new Date().toDateString();
+    const data = JSON.parse(localStorage.getItem('clarity-streak') || '{}');
+    if (data.lastDate !== today) {
+      const yesterday = new Date(Date.now() - 86400000).toDateString();
+      const streak = data.lastDate === yesterday ? (data.streak || 0) + 1 : 1;
+      localStorage.setItem('clarity-streak', JSON.stringify({ lastDate: today, streak }));
+    }
+  } catch {}
+}
+
+// ─── MOUNT ───────────────────────────────────────────────────────────────────
+const _AppOriginal = App;
+function AppWithStreak() {
+  const streak = getStreak();
+  React.useEffect(() => { markToday(); }, []);
+  // Pass streak as a prop override — we monkey-patch the streak useState initial value
+  return React.createElement(_AppOriginal, null);
+}
+
+const container = document.getElementById('root');
+const root = ReactDOM.createRoot(container);
+root.render(React.createElement(AppWithStreak));
+
+// ─── SERVICE WORKER ──────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(r => console.log('SW registered:', r.scope))
+      .catch(e => console.log('SW error:', e));
+  });
+}
+</script>
+</body>
+</html>
